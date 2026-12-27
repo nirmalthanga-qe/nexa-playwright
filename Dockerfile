@@ -36,6 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxkbcommon0 \
     libxrandr2 \
     libxshmfence1 \
+    openbox \
     xauth \
     xdg-utils \
     xvfb \
@@ -51,5 +52,8 @@ COPY e2e ./e2e
 
 RUN npm run typecheck
 
-ENTRYPOINT ["xvfb-run", "--auto-servernum", "--server-args=-screen 0 1440x900x24 -ac +extension GLX +render -noreset"]
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["npm", "run", "test:e2e"]

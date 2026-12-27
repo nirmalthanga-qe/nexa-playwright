@@ -54,7 +54,13 @@ export async function launchNexaElectron(
 
   const launchArgs = [E2E_CONFIG.appRoot, `--user-data-dir=${userDataDir}`];
   if (process.platform === 'linux' || process.env.NEXA_E2E_NO_SANDBOX === '1') {
-    launchArgs.push('--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage');
+    launchArgs.push(
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-gpu-sandbox',
+      '--disable-dev-shm-usage',
+      '--ozone-platform=x11',
+    );
   }
 
   const executablePath = resolveElectronExecutable();
@@ -62,6 +68,7 @@ export async function launchNexaElectron(
     executablePath,
     args: launchArgs,
     env,
+    timeout: 30_000,
   });
 
   const page = await app.firstWindow();

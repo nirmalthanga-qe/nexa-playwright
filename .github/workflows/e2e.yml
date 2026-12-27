@@ -158,7 +158,7 @@ jobs:
             ipc) SCRIPT="test:e2e:ipc" ;;
             *) SCRIPT="test:e2e" ;;
           esac
-          docker run --rm \
+          docker run --rm --init \
             --shm-size=2g \
             --ipc=host \
             -e CI=true \

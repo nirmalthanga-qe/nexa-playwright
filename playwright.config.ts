@@ -14,7 +14,8 @@ export default defineConfig({
   },
   fullyParallel: false,
   forbidOnly: isCI,
-  retries: process.env.E2E_RETRIES ? Number(process.env.E2E_RETRIES) : isCI ? 2 : 0,
+  maxFailures: isCI ? 8 : 0,
+  retries: process.env.E2E_RETRIES ? Number(process.env.E2E_RETRIES) : isCI ? 1 : 0,
   workers: Number(process.env.E2E_WORKERS ?? 1),
   reporter: [
     ['list'],
