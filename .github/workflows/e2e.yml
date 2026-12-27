@@ -58,7 +58,7 @@ jobs:
       - name: Checkout Nexa app repo
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.NEXA_APP_REPO || 'YOUR_ORG/nexa' }}
+          repository: ${{ vars.NEXA_APP_REPO || 'nirmalthanga-qa/nexa' }}
           path: nexa
 
       - name: Setup Node.js
@@ -118,7 +118,7 @@ jobs:
       - name: Checkout Nexa app repo
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.NEXA_APP_REPO || 'YOUR_ORG/nexa' }}
+          repository: ${{ vars.NEXA_APP_REPO || 'nirmalthanga-qa/nexa' }}
           path: nexa
 
       - name: Setup Node.js
