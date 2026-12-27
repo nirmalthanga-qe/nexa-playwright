@@ -36,6 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxkbcommon0 \
     libxrandr2 \
     libxshmfence1 \
+    xauth \
     xdg-utils \
     xvfb \
   && rm -rf /var/lib/apt/lists/*
