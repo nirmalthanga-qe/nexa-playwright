@@ -1,0 +1,183 @@
+name: Nexa E2E CI/CD
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'E2E suite tag to execute'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - smoke
+          - pages
+          - responsive
+          - ipc
+
+concurrency:
+  group: nexa-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    name: E2E Typecheck Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout nexa-e2e
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Strict TypeScript typecheck
+        run: npm run typecheck
+
+  electron-e2e-macos:
+    name: Electron E2E (macOS Native)
+    needs: typecheck
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout nexa-e2e
+        uses: actions/checkout@v4
+        with:
+          path: nexa-e2e
+
+      - name: Checkout Nexa app repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.NEXA_APP_REPO || 'YOUR_ORG/nexa' }}
+          path: nexa
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Nexa app
+        working-directory: nexa
+        run: npm ci && npm run build
+
+      - name: Install E2E dependencies
+        working-directory: nexa-e2e
+        run: npm ci
+
+      - name: Run Electron E2E suite
+        working-directory: nexa-e2e
+        env:
+          CI: 'true'
+          NEXA_APP_PATH: ../nexa
+        run: |
+          case "${{ github.event.inputs.suite || 'all' }}" in
+            smoke) npm run test:e2e:smoke ;;
+            pages) npm run test:e2e:pages ;;
+            responsive) npm run test:e2e:responsive ;;
+            ipc) npm run test:e2e:ipc ;;
+            *) npm run test:e2e ;;
+          esac
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexa-e2e-macos-html-report
+          path: nexa-e2e/playwright-report/
+          retention-days: 14
+
+      - name: Upload JUnit, JSON & diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexa-e2e-macos-results
+          path: nexa-e2e/test-results/
+          retention-days: 14
+
+  electron-e2e-docker:
+    name: Electron E2E (Docker Linux Xvfb)
+    needs: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout nexa-e2e
+        uses: actions/checkout@v4
+        with:
+          path: nexa-e2e
+
+      - name: Checkout Nexa app repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.NEXA_APP_REPO || 'YOUR_ORG/nexa' }}
+          path: nexa
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Nexa app
+        working-directory: nexa
+        run: npm ci && npm run build
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build nexa-e2e Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./nexa-e2e
+          file: ./nexa-e2e/Dockerfile
+          load: true
+          tags: nexa-e2e:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run Electron E2E inside Docker
+        run: |
+          mkdir -p nexa-e2e/playwright-report nexa-e2e/test-results
+          SUITE="${{ github.event.inputs.suite || 'all' }}"
+          case "$SUITE" in
+            smoke) SCRIPT="test:e2e:smoke" ;;
+            pages) SCRIPT="test:e2e:pages" ;;
+            responsive) SCRIPT="test:e2e:responsive" ;;
+            ipc) SCRIPT="test:e2e:ipc" ;;
+            *) SCRIPT="test:e2e" ;;
+          esac
+          docker run --rm \
+            --shm-size=2g \
+            --ipc=host \
+            -e CI=true \
+            -e NEXA_E2E_NO_SANDBOX=1 \
+            -e NEXA_APP_PATH=/nexa \
+            -v "${{ github.workspace }}/nexa:/nexa:ro" \
+            -v "${{ github.workspace }}/nexa-e2e/playwright-report:/app/playwright-report" \
+            -v "${{ github.workspace }}/nexa-e2e/test-results:/app/test-results" \
+            nexa-e2e:ci \
+            npm run "$SCRIPT"
+
+      - name: Upload Docker HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexa-e2e-docker-html-report
+          path: nexa-e2e/playwright-report/
+          retention-days: 14
+
+      - name: Upload Docker JUnit, JSON & diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexa-e2e-docker-results
+          path: nexa-e2e/test-results/
+          retention-days: 14
