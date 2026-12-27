@@ -59,6 +59,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ vars.NEXA_APP_REPO || 'nirmalthanga-qa/nexa' }}
+          token: ${{ secrets.NEXA_APP_TOKEN || github.token }}
           path: nexa
 
       - name: Setup Node.js
@@ -119,6 +120,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ vars.NEXA_APP_REPO || 'nirmalthanga-qa/nexa' }}
+          token: ${{ secrets.NEXA_APP_TOKEN || github.token }}
           path: nexa
 
       - name: Setup Node.js
